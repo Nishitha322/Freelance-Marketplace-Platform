@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FreelanceHub - Connect. Collaborate. Create.</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="logo">
+            <div class="logo-icon">&#9881;</div>
+            FreelanceHub
+        </a>
+        <ul class="nav-links">
+            <li><a href="index.html" class="active">Home</a></li>
+            <li><a href="projects.html">Projects</a></li>
+            <li><a href="bids.html">Bids</a></li>
+            <li><a href="contracts.html">Contracts</a></li>
+            <li><a href="dashboard.html">Dashboard</a></li>
+            <li><a href="register.html" class="btn-nav">Register</a></li>
+            <li><a href="login.html" class="btn-nav" style="background:var(--gradient-secondary)">Login</a></li>
+        </ul>
+    </nav>
+
+    <section class="hero">
+        <div class="hero-content">
+            <h1>Find Top Freelancers<br>For Your Next Project</h1>
+            <p>Connect with skilled professionals across the globe. From web development to graphic design, find the perfect talent for your business needs.</p>
+            <div class="hero-buttons">
+                <a href="register.html" class="btn btn-white">Get Started Free</a>
+                <a href="projects.html" class="btn btn-outline">Browse Projects</a>
+            </div>
+            <div class="stats-bar" id="hero-stats">
+                <div class="stat-item">
+                    <span class="stat-number" id="stat-freelancers">0</span>
+                    <span class="stat-label">Freelancers</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-number" id="stat-projects">0</span>
+                    <span class="stat-label">Projects</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-number" id="stat-clients">0</span>
+                    <span class="stat-label">Clients</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-number" id="stat-contracts">0</span>
+                    <span class="stat-label">Contracts</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section-title">
+            <h2>Why Choose FreelanceHub?</h2>
+            <div class="title-bar"></div>
+            <p>Everything you need to succeed in the freelance economy</p>
+        </div>
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon" style="background:rgba(108,92,231,0.1);color:var(--primary)">&#128188;</div>
+                <h3>Post Projects</h3>
+                <p>Clients can post projects with detailed requirements, budgets, and deadlines to attract the right talent.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon" style="background:rgba(0,206,201,0.1);color:var(--secondary)">&#128176;</div>
+                <h3>Competitive Bidding</h3>
+                <p>Freelancers bid competitively, ensuring clients get the best value while freelancers earn fairly.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon" style="background:rgba(253,121,168,0.1);color:var(--accent)">&#128274;</div>
+                <h3>Secure Contracts</h3>
+                <p>Formal contracts protect both parties with agreed terms, budgets, and timelines.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon" style="background:rgba(116,185,255,0.1);color:#74B9FF">&#128200;</div>
+                <h3>Track Progress</h3>
+                <p>Monitor project progress, manage bids, and track active contracts from your dashboard.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="section" style="background:white;padding:5rem 2rem">
+        <div style="max-width:1200px;margin:0 auto">
+            <div class="section-title">
+                <h2>Featured Freelancers</h2>
+                <div class="title-bar"></div>
+                <p>Meet some of our top-rated professionals</p>
+            </div>
+            <div class="cards-grid" id="featured-freelancers"></div>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section-title">
+            <h2>Latest Projects</h2>
+            <div class="title-bar"></div>
+            <p>Explore recently posted projects and start bidding</p>
+        </div>
+        <div class="cards-grid" id="featured-projects"></div>
+    </section>
+
+    <footer class="footer">
+        <div class="footer-links">
+            <a href="index.html">Home</a>
+            <a href="projects.html">Projects</a>
+            <a href="register.html">Register</a>
+            <a href="login.html">Login</a>
+        </div>
+        <p>&copy; 2026 FreelanceHub. All rights reserved. Built with Django &amp; MongoDB.</p>
+    </footer>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="script.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            // Load stats
+            try {
+                const stats = await apiFetch('/dashboard/stats/');
+                animateNumber('stat-freelancers', stats.freelancers);
+                animateNumber('stat-projects', stats.projects);
+                animateNumber('stat-clients', stats.clients);
+                animateNumber('stat-contracts', stats.contracts);
+            } catch(e) { console.log('Stats load error', e); }
+
+            // Load featured freelancers
+            try {
+                const freelancers = await apiFetch('/freelancers/');
+                const container = document.getElementById('featured-freelancers');
+                const colors = ['var(--gradient)', 'var(--gradient-secondary)', 'var(--gradient-accent)', 'linear-gradient(135deg,#74B9FF,#0984E3)', 'linear-gradient(135deg,#A29BFE,#6C5CE7)'];
+                container.innerHTML = freelancers.slice(0, 3).map((f, i) => `
+                    <div class="card">
+                        <div class="card-avatar" style="background:${colors[i % colors.length]}">${f.full_name.charAt(0)}</div>
+                        <h3>${f.full_name}</h3>
+                        <div class="card-meta">
+                            <span>&#9998; ${f.skills}</span>
+                        </div>
+                        <div class="card-meta">
+                            <span>&#128197; ${f.experience} years exp</span>
+                            <span>&#128176; $${f.hourly_rate}/hr</span>
+                        </div>
+                        <div class="card-footer">
+                            <span class="card-price">$${f.hourly_rate}/hr</span>
+                            <a href="register.html" class="btn btn-primary btn-sm">Hire Me</a>
+                        </div>
+                    </div>
+                `).join('');
+            } catch(e) { console.log('Freelancers load error', e); }
+
+            // Load featured projects
+            try {
+                const projects = await apiFetch('/projects/');
+                const container = document.getElementById('featured-projects');
+                const categoryMap = {
+                    'Web Development': 'badge-web',
+                    'Mobile Development': 'badge-mobile',
+                    'Graphic Design': 'badge-design',
+                    'Digital Marketing': 'badge-marketing',
+                    'Content Writing': 'badge-content'
+                };
+                container.innerHTML = projects.slice(0, 4).map(p => `
+                    <div class="card">
+                        <span class="card-badge ${categoryMap[p.category] || 'badge-web'}">${p.category}</span>
+                        <h3>${p.project_title}</h3>
+                        <div class="card-meta">
+                            <span>&#128100; ${p.client_name}</span>
+                            <span>&#128197; ${p.deadline}</span>
+                        </div>
+                        <p class="card-desc">${p.description}</p>
+                        <div class="card-footer">
+                            <span class="card-price">$${p.budget.toLocaleString()}</span>
+                            <a href="bids.html" class="btn btn-primary btn-sm">Bid Now</a>
+                        </div>
+                    </div>
+                `).join('');
+            } catch(e) { console.log('Projects load error', e); }
+        });
+
+        function animateNumber(id, target) {
+            const el = document.getElementById(id);
+            let current = 0;
+            const step = Math.ceil(target / 30);
+            const timer = setInterval(() => {
+                current += step;
+                if (current >= target) { current = target; clearInterval(timer); }
+                el.textContent = current;
+            }, 50);
+        }
+    </script>
+</body>
+</html>

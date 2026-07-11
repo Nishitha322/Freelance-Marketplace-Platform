@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contracts - FreelanceHub</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="logo">
+            <div class="logo-icon">&#9881;</div>
+            FreelanceHub
+        </a>
+        <ul class="nav-links">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="projects.html">Projects</a></li>
+            <li><a href="bids.html">Bids</a></li>
+            <li><a href="contracts.html" class="active">Contracts</a></li>
+            <li><a href="dashboard.html">Dashboard</a></li>
+            <li><a href="register.html" class="btn-nav">Register</a></li>
+        </ul>
+    </nav>
+
+    <div class="page-title">
+        <h1>Contracts</h1>
+        <p>Manage agreements between clients and freelancers</p>
+    </div>
+
+    <div class="section">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="showContractSection('browse')">All Contracts</button>
+            <button class="tab-btn" onclick="showContractSection('create')">Create Contract</button>
+        </div>
+
+        <!-- All Contracts -->
+        <div id="browse-contracts">
+            <div class="filter-bar">
+                <input type="text" id="contract-search" placeholder="&#128269; Search by project, freelancer, or client..." oninput="filterContracts()">
+                <select id="contract-status-filter" onchange="filterContracts()">
+                    <option value="">All Status</option>
+                    <option value="Active">Active</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Cancelled">Cancelled</option>
+                </select>
+            </div>
+            <div class="cards-grid" id="contracts-grid">
+                <div class="loading"><div class="spinner"></div></div>
+            </div>
+        </div>
+
+        <!-- Create Contract -->
+        <div id="create-contracts" style="display:none">
+            <div class="form-container" style="max-width:700px">
+                <h2>Create Contract</h2>
+                <p class="form-subtitle">Formalize an agreement between client and freelancer</p>
+                <div class="form-group">
+                    <label>Project Title</label>
+                    <select id="contract-project">
+                        <option value="">Select a project</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Freelancer Name</label>
+                        <input type="text" id="contract-freelancer" placeholder="Freelancer name">
+                    </div>
+                    <div class="form-group">
+                        <label>Client Name</label>
+                        <input type="text" id="contract-client" placeholder="Client company name">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Agreed Budget ($)</label>
+                    <input type="number" id="contract-budget" placeholder="45000" min="1">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Start Date</label>
+                        <input type="date" id="contract-start">
+                    </div>
+                    <div class="form-group">
+                        <label>End Date</label>
+                        <input type="date" id="contract-end">
+                    </div>
+                </div>
+                <button class="form-submit" onclick="createContract()">Create Contract</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Modal -->
+    <div class="modal-overlay" id="contract-modal">
+        <div class="modal">
+            <h3>Update Contract Status</h3>
+            <div class="form-group">
+                <label>Contract Status</label>
+                <select id="modal-contract-status">
+                    <option value="Active">Active</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Cancelled">Cancelled</option>
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-outline" style="color:var(--dark);border-color:var(--gray-light)" onclick="closeContractModal()">Cancel</button>
+                <button class="btn btn-primary btn-sm" onclick="updateContractStatus()">Update</button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>&copy; 2026 FreelanceHub. All rights reserved.</p>
+    </footer>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="script.js"></script>
+    <script>
+        let allContracts = [];
+        let editingContractId = null;
+
+        function showContractSection(section) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('browse-contracts').style.display = section === 'browse' ? 'block' : 'none';
+            document.getElementById('create-contracts').style.display = section === 'create' ? 'block' : 'none';
+        }
+
+        async function loadContracts() {
+            try {
+                allContracts = await apiFetch('/contracts/');
+                renderContracts(allContracts);
+            } catch(e) {
+                document.getElementById('contracts-grid').innerHTML = '<div class="empty-state"><div class="empty-icon">&#128196;</div><h3>Failed to load contracts</h3></div>';
+            }
+        }
+
+        async function loadProjectsForDropdown() {
+            try {
+                const projects = await apiFetch('/projects/');
+                const select = document.getElementById('contract-project');
+                projects.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.project_title;
+                    opt.textContent = p.project_title;
+                    select.appendChild(opt);
+                });
+            } catch(e) {}
+        }
+
+        function renderContracts(contracts) {
+            const container = document.getElementById('contracts-grid');
+            if (contracts.length === 0) {
+                container.innerHTML = '<div class="empty-state"><div class="empty-icon">&#128203;</div><h3>No contracts found</h3><p>Create a new contract to get started</p></div>';
+                return;
+            }
+            container.innerHTML = contracts.map(c => `
+                <div class="card" style="border-left:4px solid ${c.contract_status === 'Active' ? 'var(--secondary)' : c.contract_status === 'Completed' ? '#00B894' : '#E17055'}">
+                    <h3>${c.project_title}</h3>
+                    <div class="card-meta">
+                        <span>&#128100; ${c.freelancer_name}</span>
+                        <span>&#127970; ${c.client_name}</span>
+                    </div>
+                    <div class="card-meta">
+                        <span>&#128197; ${c.start_date} to ${c.end_date}</span>
+                    </div>
+                    <div class="card-footer">
+                        <span class="card-price">$${c.agreed_budget.toLocaleString()}</span>
+                        <span style="display:flex;align-items:center;gap:8px">
+                            <span class="status-badge status-${c.contract_status.toLowerCase()}">${c.contract_status}</span>
+                            <button class="btn btn-primary btn-sm" onclick="openContractModal('${c._id}', '${c.contract_status}')">Edit</button>
+                            <button class="btn btn-danger btn-sm" onclick="deleteContract('${c._id}')">Delete</button>
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterContracts() {
+            const search = document.getElementById('contract-search').value.toLowerCase();
+            const status = document.getElementById('contract-status-filter').value;
+            let filtered = allContracts;
+            if (search) {
+                filtered = filtered.filter(c =>
+                    c.project_title.toLowerCase().includes(search) ||
+                    c.freelancer_name.toLowerCase().includes(search) ||
+                    c.client_name.toLowerCase().includes(search)
+                );
+            }
+            if (status) {
+                filtered = filtered.filter(c => c.contract_status === status);
+            }
+            renderContracts(filtered);
+        }
+
+        async function createContract() {
+            const project = document.getElementById('contract-project').value;
+            const freelancer = document.getElementById('contract-freelancer').value;
+            const client = document.getElementById('contract-client').value;
+            const budget = document.getElementById('contract-budget').value;
+            const start = document.getElementById('contract-start').value;
+            const end = document.getElementById('contract-end').value;
+
+            if (!project || !freelancer || !client || !budget || !start || !end) {
+                showToast('Please fill in all fields', 'error');
+                return;
+            }
+
+            try {
+                await apiFetch('/contracts/add/', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        contract_id: Math.floor(500 + Math.random() * 900),
+                        project_title: project,
+                        freelancer_name: freelancer,
+                        client_name: client,
+                        agreed_budget: parseFloat(budget),
+                        start_date: start,
+                        end_date: end,
+                        contract_status: 'Active',
+                    }),
+                });
+                showToast('Contract created successfully!', 'success');
+                document.getElementById('contract-project').value = '';
+                document.getElementById('contract-freelancer').value = '';
+                document.getElementById('contract-client').value = '';
+                document.getElementById('contract-budget').value = '';
+                document.getElementById('contract-start').value = '';
+                document.getElementById('contract-end').value = '';
+                showContractSection('browse');
+                document.querySelectorAll('.tab-btn')[0].classList.add('active');
+                document.querySelectorAll('.tab-btn')[1].classList.remove('active');
+                loadContracts();
+            } catch(e) {
+                showToast('Failed to create contract', 'error');
+            }
+        }
+
+        function openContractModal(id, currentStatus) {
+            editingContractId = id;
+            document.getElementById('modal-contract-status').value = currentStatus;
+            document.getElementById('contract-modal').classList.add('active');
+        }
+
+        function closeContractModal() {
+            document.getElementById('contract-modal').classList.remove('active');
+            editingContractId = null;
+        }
+
+        async function updateContractStatus() {
+            const newStatus = document.getElementById('modal-contract-status').value;
+            try {
+                await apiFetch(`/contracts/update/${editingContractId}/`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ contract_status: newStatus }),
+                });
+                showToast('Contract status updated!', 'success');
+                closeContractModal();
+                loadContracts();
+            } catch(e) {
+                showToast('Failed to update contract', 'error');
+            }
+        }
+
+        async function deleteContract(id) {
+            if (!confirm('Are you sure you want to delete this contract?')) return;
+            try {
+                await apiFetch(`/contracts/delete/${id}/`, { method: 'DELETE' });
+                showToast('Contract deleted successfully', 'success');
+                loadContracts();
+            } catch(e) {
+                showToast('Failed to delete contract', 'error');
+            }
+        }
+
+        loadContracts();
+        loadProjectsForDropdown();
+    </script>
+</body>
+</html>

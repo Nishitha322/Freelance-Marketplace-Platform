@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - FreelanceHub</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="logo">
+            <div class="logo-icon">&#9881;</div>
+            FreelanceHub
+        </a>
+        <ul class="nav-links">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="projects.html">Projects</a></li>
+            <li><a href="register.html" class="btn-nav">Register</a></li>
+        </ul>
+    </nav>
+
+    <div class="form-container" style="margin-top:4rem">
+        <h2>Welcome Back</h2>
+        <p class="form-subtitle">Login to your FreelanceHub account</p>
+
+        <div class="tabs" style="justify-content:center;margin-bottom:1.5rem">
+            <button class="tab-btn active" onclick="switchLoginTab('freelancer')">Freelancer</button>
+            <button class="tab-btn" onclick="switchLoginTab('client')">Client</button>
+        </div>
+
+        <div id="login-form">
+            <div class="form-group">
+                <label>Email Address</label>
+                <input type="email" id="login-email" placeholder="Enter your email">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="login-password" placeholder="Enter your password">
+            </div>
+            <button class="form-submit" onclick="handleLogin()">Login</button>
+            <div class="form-footer">
+                Don't have an account? <a href="register.html">Register here</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="script.js"></script>
+    <script>
+        let loginType = 'freelancer';
+
+        function switchLoginTab(type) {
+            loginType = type;
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        async function handleLogin() {
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+
+            if (!email || !password) {
+                showToast('Please fill in all fields', 'error');
+                return;
+            }
+
+            try {
+                const endpoint = loginType === 'freelancer' ? '/freelancers/' : '/clients/';
+                const data = await apiFetch(endpoint);
+                const user = data.find(u => u.email === email);
+
+                if (user) {
+                    localStorage.setItem('user', JSON.stringify(user));
+                    localStorage.setItem('userType', loginType);
+                    showToast('Login successful!', 'success');
+                    setTimeout(() => window.location.href = 'dashboard.html', 1000);
+                } else {
+                    showToast('No account found with this email', 'error');
+                }
+            } catch(e) {
+                showToast('Login failed. Please try again.', 'error');
+            }
+        }
+
+        document.getElementById('login-password').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') handleLogin();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Projects - FreelanceHub</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="logo">
+            <div class="logo-icon">&#9881;</div>
+            FreelanceHub
+        </a>
+        <ul class="nav-links">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="projects.html" class="active">Projects</a></li>
+            <li><a href="bids.html">Bids</a></li>
+            <li><a href="contracts.html">Contracts</a></li>
+            <li><a href="dashboard.html">Dashboard</a></li>
+            <li><a href="register.html" class="btn-nav">Register</a></li>
+        </ul>
+    </nav>
+
+    <div class="page-title">
+        <h1>Projects</h1>
+        <p>Post new projects or browse available opportunities</p>
+    </div>
+
+    <div class="section">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="showSection('browse')">Browse Projects</button>
+            <button class="tab-btn" onclick="showSection('post')">Post a Project</button>
+        </div>
+
+        <!-- Browse Projects -->
+        <div id="browse-section">
+            <div class="filter-bar">
+                <input type="text" id="search-input" placeholder="&#128269; Search projects by title or description..." oninput="filterProjects()">
+                <select id="category-filter" onchange="filterProjects()">
+                    <option value="">All Categories</option>
+                    <option value="Web Development">Web Development</option>
+                    <option value="Mobile Development">Mobile Development</option>
+                    <option value="Graphic Design">Graphic Design</option>
+                    <option value="Digital Marketing">Digital Marketing</option>
+                    <option value="Content Writing">Content Writing</option>
+                </select>
+            </div>
+            <div class="cards-grid" id="projects-grid">
+                <div class="loading"><div class="spinner"></div></div>
+            </div>
+        </div>
+
+        <!-- Post Project -->
+        <div id="post-section" style="display:none">
+            <div class="form-container" style="max-width:700px">
+                <h2>Post a New Project</h2>
+                <p class="form-subtitle">Fill in the details to attract the best freelancers</p>
+                <div class="form-group">
+                    <label>Project Title</label>
+                    <input type="text" id="p-title" placeholder="e.g., E-Commerce Website">
+                </div>
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea id="p-desc" placeholder="Describe your project requirements, goals, and expectations..."></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Category</label>
+                        <select id="p-category">
+                            <option value="">Select category</option>
+                            <option value="Web Development">Web Development</option>
+                            <option value="Mobile Development">Mobile Development</option>
+                            <option value="Graphic Design">Graphic Design</option>
+                            <option value="Digital Marketing">Digital Marketing</option>
+                            <option value="Content Writing">Content Writing</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Budget ($)</label>
+                        <input type="number" id="p-budget" placeholder="50000" min="100">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Deadline</label>
+                        <input type="date" id="p-deadline">
+                    </div>
+                    <div class="form-group">
+                        <label>Client Name</label>
+                        <input type="text" id="p-client" placeholder="Your company name">
+                    </div>
+                </div>
+                <button class="form-submit" onclick="postProject()">Post Project</button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>&copy; 2026 FreelanceHub. All rights reserved.</p>
+    </footer>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="script.js"></script>
+    <script>
+        let allProjects = [];
+        const categoryMap = {
+            'Web Development': 'badge-web',
+            'Mobile Development': 'badge-mobile',
+            'Graphic Design': 'badge-design',
+            'Digital Marketing': 'badge-marketing',
+            'Content Writing': 'badge-content'
+        };
+
+        function showSection(section) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('browse-section').style.display = section === 'browse' ? 'block' : 'none';
+            document.getElementById('post-section').style.display = section === 'post' ? 'block' : 'none';
+        }
+
+        async function loadProjects() {
+            try {
+                allProjects = await apiFetch('/projects/');
+                renderProjects(allProjects);
+            } catch(e) {
+                document.getElementById('projects-grid').innerHTML = '<div class="empty-state"><div class="empty-icon">&#128196;</div><h3>Failed to load projects</h3></div>';
+            }
+        }
+
+        function renderProjects(projects) {
+            const container = document.getElementById('projects-grid');
+            if (projects.length === 0) {
+                container.innerHTML = '<div class="empty-state"><div class="empty-icon">&#128269;</div><h3>No projects found</h3><p>Try a different search or category</p></div>';
+                return;
+            }
+            container.innerHTML = projects.map(p => `
+                <div class="card">
+                    <span class="card-badge ${categoryMap[p.category] || 'badge-web'}">${p.category}</span>
+                    <h3>${p.project_title}</h3>
+                    <div class="card-meta">
+                        <span>&#128100; ${p.client_name}</span>
+                        <span>&#128197; ${p.deadline}</span>
+                    </div>
+                    <p class="card-desc">${p.description}</p>
+                    <div class="card-footer">
+                        <span class="card-price">$${p.budget.toLocaleString()}</span>
+                        <a href="bids.html?project=${encodeURIComponent(p.project_title)}" class="btn btn-primary btn-sm">Bid Now</a>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterProjects() {
+            const search = document.getElementById('search-input').value.toLowerCase();
+            const category = document.getElementById('category-filter').value;
+            let filtered = allProjects;
+            if (search) {
+                filtered = filtered.filter(p =>
+                    p.project_title.toLowerCase().includes(search) ||
+                    p.description.toLowerCase().includes(search)
+                );
+            }
+            if (category) {
+                filtered = filtered.filter(p => p.category === category);
+            }
+            renderProjects(filtered);
+        }
+
+        async function postProject() {
+            const title = document.getElementById('p-title').value;
+            const desc = document.getElementById('p-desc').value;
+            const category = document.getElementById('p-category').value;
+            const budget = document.getElementById('p-budget').value;
+            const deadline = document.getElementById('p-deadline').value;
+            const client = document.getElementById('p-client').value;
+
+            if (!title || !desc || !category || !budget || !deadline || !client) {
+                showToast('Please fill in all fields', 'error');
+                return;
+            }
+
+            try {
+                await apiFetch('/projects/add/', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        project_id: Math.floor(300 + Math.random() * 900),
+                        project_title: title,
+                        description: desc,
+                        category: category,
+                        budget: parseFloat(budget),
+                        deadline: deadline,
+                        client_name: client,
+                    }),
+                });
+                showToast('Project posted successfully!', 'success');
+                document.getElementById('p-title').value = '';
+                document.getElementById('p-desc').value = '';
+                document.getElementById('p-category').value = '';
+                document.getElementById('p-budget').value = '';
+                document.getElementById('p-deadline').value = '';
+                document.getElementById('p-client').value = '';
+                showSection('browse');
+                document.querySelectorAll('.tab-btn')[0].classList.add('active');
+                document.querySelectorAll('.tab-btn')[1].classList.remove('active');
+                loadProjects();
+            } catch(e) {
+                showToast('Failed to post project', 'error');
+            }
+        }
+
+        loadProjects();
+    </script>
+</body>
+</html>

@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bids - FreelanceHub</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="logo">
+            <div class="logo-icon">&#9881;</div>
+            FreelanceHub
+        </a>
+        <ul class="nav-links">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="projects.html">Projects</a></li>
+            <li><a href="bids.html" class="active">Bids</a></li>
+            <li><a href="contracts.html">Contracts</a></li>
+            <li><a href="dashboard.html">Dashboard</a></li>
+            <li><a href="register.html" class="btn-nav">Register</a></li>
+        </ul>
+    </nav>
+
+    <div class="page-title">
+        <h1>Project Bids</h1>
+        <p>Submit proposals and manage bids on projects</p>
+    </div>
+
+    <div class="section">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="showBidSection('browse')">All Bids</button>
+            <button class="tab-btn" onclick="showBidSection('submit')">Submit a Bid</button>
+        </div>
+
+        <!-- All Bids -->
+        <div id="browse-bids">
+            <div class="filter-bar">
+                <input type="text" id="bid-search" placeholder="&#128269; Search by project or freelancer..." oninput="filterBids()">
+                <select id="bid-status-filter" onchange="filterBids()">
+                    <option value="">All Status</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Accepted">Accepted</option>
+                    <option value="Rejected">Rejected</option>
+                </select>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Project</th>
+                            <th>Freelancer</th>
+                            <th>Bid Amount</th>
+                            <th>Proposal</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bids-table-body">
+                        <tr><td colspan="6" class="loading"><div class="spinner"></div></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Submit Bid -->
+        <div id="submit-bids" style="display:none">
+            <div class="form-container" style="max-width:700px">
+                <h2>Submit a Bid</h2>
+                <p class="form-subtitle">Propose your skills and bid amount for a project</p>
+                <div class="form-group">
+                    <label>Project Title</label>
+                    <select id="bid-project">
+                        <option value="">Select a project</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Freelancer Name</label>
+                    <input type="text" id="bid-freelancer" placeholder="Your full name">
+                </div>
+                <div class="form-group">
+                    <label>Bid Amount ($)</label>
+                    <input type="number" id="bid-amount" placeholder="45000" min="1">
+                </div>
+                <div class="form-group">
+                    <label>Proposal Description</label>
+                    <textarea id="bid-proposal" placeholder="Describe your approach, timeline, and why you are the best fit..."></textarea>
+                </div>
+                <button class="form-submit" onclick="submitBid()">Submit Bid</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Modal -->
+    <div class="modal-overlay" id="edit-modal">
+        <div class="modal">
+            <h3>Update Bid Status</h3>
+            <div class="form-group">
+                <label>Status</label>
+                <select id="edit-status">
+                    <option value="Pending">Pending</option>
+                    <option value="Accepted">Accepted</option>
+                    <option value="Rejected">Rejected</option>
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-outline" style="color:var(--dark);border-color:var(--gray-light)" onclick="closeModal()">Cancel</button>
+                <button class="btn btn-primary btn-sm" onclick="updateBidStatus()">Update</button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>&copy; 2026 FreelanceHub. All rights reserved.</p>
+    </footer>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="script.js"></script>
+    <script>
+        let allBids = [];
+        let editingBidId = null;
+
+        function showBidSection(section) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('browse-bids').style.display = section === 'browse' ? 'block' : 'none';
+            document.getElementById('submit-bids').style.display = section === 'submit' ? 'block' : 'none';
+        }
+
+        async function loadBids() {
+            try {
+                allBids = await apiFetch('/bids/');
+                renderBids(allBids);
+            } catch(e) {
+                document.getElementById('bids-table-body').innerHTML = '<tr><td colspan="6">Failed to load bids</td></tr>';
+            }
+        }
+
+        async function loadProjectsForDropdown() {
+            try {
+                const projects = await apiFetch('/projects/');
+                const select = document.getElementById('bid-project');
+                projects.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.project_title;
+                    opt.textContent = `${p.project_title} - $${p.budget.toLocaleString()}`;
+                    select.appendChild(opt);
+                });
+                // Pre-select from URL
+                const params = new URLSearchParams(window.location.search);
+                if (params.get('project')) {
+                    select.value = params.get('project');
+                }
+            } catch(e) {}
+        }
+
+        function renderBids(bids) {
+            const tbody = document.getElementById('bids-table-body');
+            if (bids.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="empty-state"><div class="empty-icon">&#128196;</div><h3>No bids found</h3></td></tr>';
+                return;
+            }
+            tbody.innerHTML = bids.map(b => `
+                <tr>
+                    <td><strong>${b.project_title}</strong></td>
+                    <td>${b.freelancer_name}</td>
+                    <td><strong>$${b.bid_amount.toLocaleString()}</strong></td>
+                    <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis">${b.proposal}</td>
+                    <td><span class="status-badge status-${b.status.toLowerCase()}">${b.status}</span></td>
+                    <td>
+                        <button class="btn btn-primary btn-sm" onclick="openEditModal('${b._id}', '${b.status}')">Edit</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteBid('${b._id}')">Delete</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function filterBids() {
+            const search = document.getElementById('bid-search').value.toLowerCase();
+            const status = document.getElementById('bid-status-filter').value;
+            let filtered = allBids;
+            if (search) {
+                filtered = filtered.filter(b =>
+                    b.project_title.toLowerCase().includes(search) ||
+                    b.freelancer_name.toLowerCase().includes(search)
+                );
+            }
+            if (status) {
+                filtered = filtered.filter(b => b.status === status);
+            }
+            renderBids(filtered);
+        }
+
+        async function submitBid() {
+            const project = document.getElementById('bid-project').value;
+            const freelancer = document.getElementById('bid-freelancer').value;
+            const amount = document.getElementById('bid-amount').value;
+            const proposal = document.getElementById('bid-proposal').value;
+
+            if (!project || !freelancer || !amount || !proposal) {
+                showToast('Please fill in all fields', 'error');
+                return;
+            }
+
+            try {
+                await apiFetch('/bids/add/', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        bid_id: Math.floor(400 + Math.random() * 900),
+                        project_title: project,
+                        freelancer_name: freelancer,
+                        bid_amount: parseFloat(amount),
+                        proposal: proposal,
+                        status: 'Pending',
+                    }),
+                });
+                showToast('Bid submitted successfully!', 'success');
+                document.getElementById('bid-project').value = '';
+                document.getElementById('bid-freelancer').value = '';
+                document.getElementById('bid-amount').value = '';
+                document.getElementById('bid-proposal').value = '';
+                showBidSection('browse');
+                document.querySelectorAll('.tab-btn')[0].classList.add('active');
+                document.querySelectorAll('.tab-btn')[1].classList.remove('active');
+                loadBids();
+            } catch(e) {
+                showToast('Failed to submit bid', 'error');
+            }
+        }
+
+        function openEditModal(id, currentStatus) {
+            editingBidId = id;
+            document.getElementById('edit-status').value = currentStatus;
+            document.getElementById('edit-modal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('edit-modal').classList.remove('active');
+            editingBidId = null;
+        }
+
+        async function updateBidStatus() {
+            const newStatus = document.getElementById('edit-status').value;
+            try {
+                await apiFetch(`/bids/update/${editingBidId}/`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ status: newStatus }),
+                });
+                showToast('Bid status updated!', 'success');
+                closeModal();
+                loadBids();
+            } catch(e) {
+                showToast('Failed to update bid', 'error');
+            }
+        }
+
+        async function deleteBid(id) {
+            if (!confirm('Are you sure you want to delete this bid?')) return;
+            try {
+                await apiFetch(`/bids/delete/${id}/`, { method: 'DELETE' });
+                showToast('Bid deleted successfully', 'success');
+                loadBids();
+            } catch(e) {
+                showToast('Failed to delete bid', 'error');
+            }
+        }
+
+        loadBids();
+        loadProjectsForDropdown();
+    </script>
+</body>
+</html>
